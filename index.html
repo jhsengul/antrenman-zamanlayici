@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140806">
+<title>Antrenman zamanlayıcısı</title>
+<meta name="claude:search" content="Telefon için sesli antrenman geri sayım zamanlayıcısı, spor salonu fotoğraflı arka planlarla. Hazır sürelerden biri seçilir, süre 5'er saniye artırılıp azaltılır; her saniye tık sesi, son 10 ve son 5 saniyede değişen uyarı sesleri, bitişte sinyal ve bitişten sonra geçen süre sayacı vardır. Sıcak ipeksi dokulu ya da kendi fotoğrafınla değişen tam ekran arka plan üzerinde koyu cam halka; interval, HIIT ve tabata timer benzeri.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Inter+Tight:wght@300;400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fff;--soft:rgba(255,255,255,.7);--glass:rgba(18,10,9,.62);--line:rgba(255,255,255,.16);--acc:#ff8a4c;--warn:#ffd23f;--alert:#ff4d4d;--over:#6fe3ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#140806}
+body{color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px;touch-action:manipulation}
+button:focus-visible,label:focus-within{outline:3px solid #fff;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#bg,.ph,#shade{position:fixed;inset:0;width:100%;height:100%}
+.ph{background:center/cover no-repeat;opacity:0;transition:opacity 1.2s ease}
+body.hasphoto .ph.show{opacity:1}
+#shade{background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,.05) 35%,rgba(0,0,0,.25) 65%,rgba(0,0,0,.7) 100%)}
+body.hasphoto #shade{background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.3) 40%,rgba(0,0,0,.45) 65%,rgba(0,0,0,.8))}
+body.hasphoto.lightphoto #shade{background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,.5) 40%,rgba(0,0,0,.55) 65%,rgba(0,0,0,.85))}
+</style>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="ph" id="phA" aria-hidden="true"></div><div class="ph" id="phB" aria-hidden="true"></div>
+<div id="shade" aria-hidden="true"></div>
+
+<style>
+main{position:relative;height:100dvh;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 18px)}
+header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}
+header h1{margin:0;text-align:center;font-weight:600;font-size:17px}
+.icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.28);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.icon svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<main>
+<header>
+  <button class="icon" id="themeBtn" aria-label="Arka planı değiştir"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></button>
+  <h1>Atalay Volkan Gülce</h1>
+  <button class="icon" id="mute" aria-label="Sesi kapat" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path id="xmark" d="m16 9 6 6m0-6-6 6" style="display:none"/></svg></button>
+</header>
+
+<style>
+#presets{display:flex;gap:8px;justify-content:center;margin-top:18px}
+#presets button{flex:1 1 0;max-width:72px;height:44px;border-radius:22px;background:rgba(0,0,0,.3);border:1px solid var(--line);font-weight:600;font-size:16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:background .2s,color .2s}
+#presets button.on{background:#fff;color:#1a0d0a;border-color:#fff}
+#presets button:disabled{opacity:.4}
+</style>
+<div id="presets" role="group" aria-label="Hazır süreler"></div>
+
+<style>
+#mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;min-height:0}
+#stage{position:relative;width:min(74vw,46dvh,340px);aspect-ratio:1}
+#disc{position:absolute;inset:0;border-radius:50%;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 20px 60px rgba(0,0,0,.45);transition:box-shadow .3s}
+#stage svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#track{stroke:rgba(255,255,255,.1)}
+#ring{stroke:var(--acc);transition:stroke-dashoffset .2s linear,stroke .3s}
+#dot{fill:var(--acc);transition:fill .3s}
+#face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#big{font:300 clamp(64px,22vw,118px)/1 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#sub{font-size:14px;color:var(--soft);margin-top:4px;font-weight:500}
+body.warn{--acc:var(--warn)}
+body.alert{--acc:var(--alert)}body.alert #big{animation:pulse 1s infinite}
+body.alert #disc{box-shadow:0 0 0 0 rgba(255,77,77,.5),0 20px 60px rgba(0,0,0,.45);animation:glow 1s infinite}
+body.done{--acc:var(--over)}body.done #big{color:var(--over)}
+@keyframes pulse{0%{transform:scale(1.07)}55%{transform:scale(1)}}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(255,77,77,.55),0 20px 60px rgba(0,0,0,.45)}100%{box-shadow:0 0 0 26px rgba(255,77,77,0),0 20px 60px rgba(0,0,0,.45)}}
+
+#step{display:flex;gap:14px;transition:opacity .2s}
+#step button{width:96px;height:60px;border-radius:30px;background:rgba(0,0,0,.32);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:22px;font-weight:600}
+#step button:active{background:rgba(255,255,255,.2)}
+#step button:disabled{opacity:.3}
+body.busy #step{opacity:.35;pointer-events:none}
+</style>
+<section id="mid">
+  <div id="stage">
+    <div id="disc"></div>
+    <svg viewBox="0 0 200 200" aria-hidden="true"><circle id="track" cx="100" cy="100" r="94" fill="none" stroke-width="4"/><circle id="ring" cx="100" cy="100" r="94" fill="none" stroke-width="4" stroke-linecap="round"/><circle id="dot" r="5" cx="194" cy="100"/></svg>
+    <div id="face" aria-live="polite"><div id="big">0:20</div><div id="sub">saniye</div></div>
+  </div>
+  <div id="step">
+    <button id="minus" aria-label="5 saniye azalt">−5</button>
+    <button id="plus" aria-label="5 saniye artır">+5</button>
+  </div>
+</section>
+
+<style>
+#actions{display:grid;gap:10px}
+.pill{height:58px;border-radius:29px;font-weight:600;font-size:18px;width:100%}
+#go{background:#fff;color:#1a0d0a;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+#go:active{transform:scale(.98)}
+#reset{border:1.5px solid rgba(255,255,255,.85);background:rgba(0,0,0,.15);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+@media (max-height:640px){.pill{height:50px}#presets{margin-top:10px}#mid{gap:14px}}
+</style>
+<div id="actions">
+  <button class="pill" id="go">Başlat</button>
+  <button class="pill" id="reset">Sıfırla</button>
+</div>
+</main>
+
+<style>
+#sheetWrap{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:5}
+#sheetWrap.open{display:flex}
+#sheet{width:100%;max-width:520px;background:#1c1210;border-radius:22px 22px 0 0;padding:18px 20px calc(env(safe-area-inset-bottom) + 20px)}
+#sheet h2{margin:0 0 14px;font-size:17px;font-weight:600;text-align:center}
+#themes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-height:52dvh;overflow-y:auto}
+#themes button{background-size:cover!important;background-position:center!important}
+#themes button{aspect-ratio:1;border-radius:14px;border:2px solid transparent;display:flex;align-items:flex-end;padding:8px;font-size:14px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+#themes button.on{border-color:#fff}
+#themes .mix{background:#2a1d1a;display:grid;place-items:center;text-align:center;padding:6px}
+#themes .mix svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.row{display:flex;gap:10px;margin-top:12px}
+.row label,.row button{flex:1;height:50px;border-radius:25px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;background:rgba(255,255,255,.1);cursor:pointer}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+#close{margin-top:10px;width:100%;height:50px;border-radius:25px;background:#fff;color:#1a0d0a;font-weight:600}
+#note{font-size:13px;color:var(--soft);text-align:center;margin:10px 0 0}
+</style>
+<div id="sheetWrap" role="dialog" aria-modal="true" aria-label="Arka plan">
+  <div id="sheet">
+    <h2>Arka plan</h2>
+    <div id="themes"></div>
+    <div class="row">
+      <label for="file">Kendi fotoğrafın<input type="file" id="file" accept="image/*"></label>
+      <button id="clearPhoto">Fotoğrafı kaldır</button>
+    </div>
+    <p id="note">Kendi fotoğrafın yalnızca bu cihazda saklanır.</p>
+    <button id="close">Tamam</button>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PRESETS=[10,20,30,40,50],STEP=5,MIN=5,MAX=3600,C=2*Math.PI*94;
+const THEMES={
+  kor:{name:'Kor',base:'#1a0806',cols:['#7a2410','#b4441e','#e07a3c','#f3a76a','#5a160b','#c95a2a']},
+  okyanus:{name:'Okyanus',base:'#04101c',cols:['#0d3557','#1b5f8c','#3f8fc2','#7cc4e8','#082640','#2a77a8']},
+  gul:{name:'Gül',base:'#1a0710',cols:['#6e1838','#a8325c','#d9608a','#f3a1bd','#4a0e25','#c04a74']}
+};
+const PHOTOS=[1,2,3,4,5,6,7],LIGHT=[2];
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+let dur=+ls.get('spor-timer-dur');if(!(dur>=MIN&&dur<=MAX))dur=20;
+let muted=ls.get('spor-timer-mute')==='1';
+if(!ls.get('spor-timer-v2')){ls.set('spor-timer-v2','1');ls.set('spor-timer-theme','mix')}
+let theme=ls.get('spor-timer-theme');if(!(theme==='mix'||THEMES[theme]||/^p[1-7]$/.test(theme)||(theme==='own'&&ls.get('spor-timer-photo'))))theme='mix';
+let st='idle',endAt=0,left=dur*1000,lastSec=null,iv=null,ac=null,lock=null;
+const ring=$('ring'),dot=$('dot');ring.style.strokeDasharray=C;
+
+/* ---------- arka plan: ipeksi akış dokusu ---------- */
+const cv=$('bg'),cx=cv.getContext('2d');
+function rnd(s){return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function drawBg(){
+  const t=THEMES[theme]||THEMES.kor,dpr=Math.min(devicePixelRatio||1,2),W=innerWidth,H=innerHeight;
+  cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+  cx.fillStyle=t.base;cx.fillRect(0,0,W,H);
+  const r=rnd(7),S=Math.max(W,H);
+  const field=(x,y)=>{const u=x/S,v=y/S;return 1.35+0.55*Math.sin(u*3.1+Math.sin(v*2.3)*1.7)+0.35*Math.sin(v*5.2+u*1.3)};
+  cx.lineCap='round';
+  const n=Math.round(W*H/260);
+  for(let i=0;i<n;i++){
+    let x=r()*W*1.3-W*.15,y=-20-r()*H*.2+r()*H*1.2;
+    const col=t.cols[(r()*t.cols.length)|0];
+    cx.strokeStyle=col;cx.globalAlpha=.08+r()*.22;cx.lineWidth=.6+r()*2.4;
+    cx.beginPath();cx.moveTo(x,y);
+    for(let k=0;k<60;k++){const a=field(x,y);x+=Math.cos(a)*7;y+=Math.sin(a)*7;cx.lineTo(x,y)}
+    cx.stroke();
+  }
+  cx.globalAlpha=1;
+  const g=cx.createRadialGradient(W*.3,H*.25,0,W*.3,H*.25,S*.8);
+  g.addColorStop(0,'rgba(255,255,255,.12)');g.addColorStop(1,'rgba(0,0,0,0)');
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+}
+let rt;const ro=new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(drawBg,150)});ro.observe(document.body);
+
+let front=$('phA'),back=$('phB'),cur=0,mixT=null;
+function showUrl(u,light){
+  const b=document.body;
+  if(!u){front.classList.remove('show');back.classList.remove('show');b.classList.remove('hasphoto','lightphoto');return}
+  const go=()=>{back.style.backgroundImage=`url("${u}")`;back.classList.add('show');front.classList.remove('show');[front,back]=[back,front];b.classList.add('hasphoto');b.classList.toggle('lightphoto',!!light)};
+  if(u.startsWith('data:'))go();else{const im=new Image();im.onload=im.onerror=go;im.src=u}
+}
+function nextMix(){let n;do n=PHOTOS[(Math.random()*PHOTOS.length)|0];while(PHOTOS.length>1&&n===cur);cur=n;showUrl('bg/'+n+'.jpg',LIGHT.includes(n))}
+function loadPhoto(){
+  clearInterval(mixT);mixT=null;
+  if(theme==='mix'){nextMix();mixT=setInterval(()=>{if(st!=='run')nextMix()},60000)}
+  else if(theme==='own')showUrl(ls.get('spor-timer-photo')||'');
+  else if(theme[0]==='p'){cur=+theme.slice(1);showUrl('bg/'+cur+'.jpg',LIGHT.includes(cur))}
+  else showUrl('');
+}
+
+/* ---------- ses ---------- */
+function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+function tone(f,t0,len,vol,type='sine'){
+  if(muted||!ac)return;
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;
+  o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len+0.02);
+}
+function tick(sec){
+  if(sec>10)tone(880,0,0.06,0.12);
+  else if(sec>5)tone(1250,0,0.11,0.25,'triangle');
+  else{tone(1700,0,0.12,0.4,'square');tone(1700,0.16,0.12,0.4,'square')}
+}
+function finish(){
+  [0,0.32,0.64].forEach(d=>tone(1046,d,0.26,0.5,'square'));
+  tone(1568,1.0,1.1,0.55,'sawtooth');tone(784,1.0,1.1,0.35,'square');
+  try{navigator.vibrate&&navigator.vibrate([300,120,300,120,600])}catch(e){}
+}
+function wake(on){
+  try{if(on&&navigator.wakeLock&&!lock)navigator.wakeLock.request('screen').then(l=>{lock=l;l.addEventListener('release',()=>lock=null)}).catch(()=>{});
+  if(!on&&lock){lock.release().catch(()=>{});lock=null}}catch(e){}
+}
+
+/* ---------- arayüz ---------- */
+$('presets').innerHTML=PRESETS.map(p=>`<button data-p="${p}">${p}</button>`).join('');
+$('themes').innerHTML=`<button class="mix" data-t="mix"><span><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><br>Karışık</span></button>`+PHOTOS.map(i=>`<button data-t="p${i}" aria-label="Fotoğraf ${i}" style="background:url('bg/${i}-t.jpg')"></button>`).join('')+Object.entries(THEMES).map(([k,t])=>`<button data-t="${k}" style="background:linear-gradient(135deg,${t.cols[1]},${t.cols[2]} 55%,${t.base})">${t.name}</button>`).join('');
+function fmt(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+
+function render(){
+  const b=document.body,busy=st==='run'||st==='over';
+  document.querySelectorAll('#presets button').forEach(x=>{x.classList.toggle('on',+x.dataset.p===dur);x.disabled=busy});
+  $('minus').disabled=dur<=MIN;$('plus').disabled=dur>=MAX;
+  b.classList.toggle('busy',busy);
+  b.classList.remove('warn','alert','done');
+  let big,sub,frac;
+  if(st==='over'){
+    const o=Math.floor((performance.now()-endAt)/1000);
+    big='+'+fmt(o);sub='süre bitti';frac=1;b.classList.add('done');
+  }else{
+    const ms=st==='run'?Math.max(0,endAt-performance.now()):left;
+    const sec=Math.ceil(ms/1000);
+    big=fmt(sec);frac=1-ms/(dur*1000);
+    sub=st==='idle'?'saniye':st==='pause'?'duraklatıldı':'kalan';
+    if(st!=='idle'){if(sec<=5)b.classList.add('alert');else if(sec<=10)b.classList.add('warn')}
+  }
+  $('big').textContent=big;$('sub').textContent=sub;
+  frac=Math.min(1,Math.max(0,frac));
+  ring.style.strokeDashoffset=C*frac;          // halka zamanla boşalır
+  const a=(1-frac)*2*Math.PI;dot.setAttribute('cx',100+94*Math.cos(a));dot.setAttribute('cy',100+94*Math.sin(a));
+  $('go').textContent=st==='run'?'Duraklat':st==='pause'?'Devam et':st==='over'?'Durdur':'Başlat';
+  $('reset').textContent=st==='over'?'Yeniden başlat':'Sıfırla';
+}
+
+function loop(){
+  const now=performance.now();
+  if(st==='run'){
+    const sec=Math.ceil(Math.max(0,endAt-now)/1000);
+    if(sec!==lastSec){lastSec=sec;if(sec>0)tick(sec)}
+    if(now>=endAt){st='over';finish()}
+  }
+  render();
+}
+function startLoop(){if(!iv)iv=setInterval(loop,100)}
+function stopLoop(){clearInterval(iv);iv=null}
+function start(){audio();if(theme==='mix'&&left===dur*1000)nextMix();st='run';endAt=performance.now()+left;lastSec=Math.ceil(left/1000);if(left===dur*1000)tick(lastSec);startLoop();wake(true);render()}
+function pause(){left=Math.max(0,endAt-performance.now());st='pause';stopLoop();wake(false);render()}
+function reset(){st='idle';left=dur*1000;lastSec=null;stopLoop();wake(false);render()}
+function setDur(v){dur=Math.min(MAX,Math.max(MIN,v));ls.set('spor-timer-dur',dur);reset()}
+function syncMute(){$('wave').style.display=muted?'none':'';$('xmark').style.display=muted?'':'none';$('mute').setAttribute('aria-pressed',muted);$('mute').setAttribute('aria-label',muted?'Sesi aç':'Sesi kapat')}
+function syncThemes(){document.querySelectorAll('#themes button').forEach(x=>x.classList.toggle('on',x.dataset.t===theme))}
+
+$('presets').addEventListener('click',e=>{const x=e.target.closest('button');if(x)setDur(+x.dataset.p)});
+$('minus').addEventListener('click',()=>setDur(dur-STEP));
+$('plus').addEventListener('click',()=>setDur(dur+STEP));
+$('go').addEventListener('click',()=>{if(st==='run')pause();else if(st==='over')reset();else start()});
+$('reset').addEventListener('click',()=>{if(st==='over'){reset();start()}else reset()});
+$('mute').addEventListener('click',()=>{muted=!muted;ls.set('spor-timer-mute',muted?'1':'0');syncMute()});
+$('themeBtn').addEventListener('click',()=>{syncThemes();$('sheetWrap').classList.add('open')});
+$('close').addEventListener('click',()=>$('sheetWrap').classList.remove('open'));
+$('sheetWrap').addEventListener('click',e=>{if(e.target.id==='sheetWrap')e.currentTarget.classList.remove('open')});
+$('themes').addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;if(x.dataset.t===theme)return;theme=x.dataset.t;ls.set('spor-timer-theme',theme);loadPhoto();syncThemes();if(THEMES[theme])drawBg()});
+$('clearPhoto').addEventListener('click',()=>{ls.del('spor-timer-photo');if(theme==='own'){theme='mix';ls.set('spor-timer-theme',theme)}loadPhoto();syncThemes();$('note').textContent='Fotoğraf kaldırıldı.'});
+$('file').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{
+    const m=1400,s=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const d=c.toDataURL('image/jpeg',.8);URL.revokeObjectURL(url);
+    theme='own';clearInterval(mixT);mixT=null;showUrl(d);syncThemes();
+    $('note').textContent=ls.set('spor-timer-photo',d)&&ls.set('spor-timer-theme','own')?'Fotoğraf bu cihazda kaydedildi.':'Fotoğraf bu oturumda gösteriliyor, kaydedilemedi.';
+    e.target.value='';
+  };
+  img.onerror=()=>{$('note').textContent='Bu görsel açılamadı, başka bir fotoğraf dene.'};
+  img.src=url;
+});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&e.target.tagName!=='BUTTON'){e.preventDefault();$('go').click()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(st==='run'||st==='over'))wake(true)});
+
+drawBg();loadPhoto();syncMute();reset();
+}
+</script>
+</body>
+</html>
